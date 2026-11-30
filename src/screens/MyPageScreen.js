@@ -1,4 +1,4 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,19 +11,64 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import StarBackground from '../components/StarBackground';
 import { COLORS, FONTS } from '../styles/common';
 import { AuthContext } from '../../App';
+import { getMyReviews, updateProfile } from '../api/api';
 
 export default function MyPageScreen({ navigation }) {
-  const { userName } = useContext(AuthContext);
+  const { token, userName, updateUserName } = useContext(AuthContext);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [editForm, setEditForm] = useState({ name: '', birthdate: '', birthtime: '' });
+  const [editLoading, setEditLoading] = useState(false);
+  const [editError, setEditError] = useState('');
+  const [myReviews, setMyReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadMyReviews() {
+      try {
+        const data = await getMyReviews(token);
+        setMyReviews(data || []);
+      } catch {
+        // 조용히 실패
+      } finally {
+        setReviewsLoading(false);
+      }
+    }
+    if (token) loadMyReviews();
+    else setReviewsLoading(false);
+  }, []);
 
   function openEditProfile() {
     setEditForm({ name: userName ?? '', birthdate: '', birthtime: '' });
+    setEditError('');
     setEditProfileOpen(true);
+  }
+
+  async function handleEditSubmit() {
+    if (!editForm.name.trim()) {
+      setEditError('이름을 입력해주세요');
+      return;
+    }
+    setEditLoading(true);
+    setEditError('');
+    try {
+      await updateProfile(token, {
+        name: editForm.name.trim(),
+        birthDay: editForm.birthdate.trim() || undefined,
+        birthTime: editForm.birthtime.trim() || undefined,
+      });
+      await updateUserName(editForm.name.trim());
+      setEditProfileOpen(false);
+      Alert.alert('완료', '회원정보가 수정되었습니다.');
+    } catch (e) {
+      setEditError(e.message || '수정에 실패했습니다');
+    } finally {
+      setEditLoading(false);
+    }
   }
 
   function handleDeleteAccount() {
@@ -65,7 +110,24 @@ export default function MyPageScreen({ navigation }) {
         {/* 내 운세 후기 */}
         <Text style={styles.sectionTitle}>내 운세 후기</Text>
 
-        <Text style={styles.emptyText}>작성한 후기가 없습니다.</Text>
+        {reviewsLoading ? (
+          <ActivityIndicator color="rgba(181,61,255,0.8)" style={{ paddingVertical: 20 }} />
+        ) : myReviews.length === 0 ? (
+          <Text style={styles.emptyText}>작성한 후기가 없습니다.</Text>
+        ) : (
+          myReviews.map(review => (
+            <View key={review.id} style={styles.reviewCard}>
+              <View style={styles.reviewCardTop}>
+                <Text style={styles.reviewFortuneTag}>{review.fortuneName}</Text>
+                <Text style={styles.reviewDate}>
+                  {new Date(review.createdAt).toLocaleDateString('ko-KR')}
+                </Text>
+              </View>
+              <Text style={styles.reviewStars}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</Text>
+              <Text style={styles.reviewText}>{review.text}</Text>
+            </View>
+          ))
+        )}
 
         <View style={[styles.divider, { marginTop: 8 }]} />
 
@@ -120,11 +182,22 @@ export default function MyPageScreen({ navigation }) {
               </View>
             ))}
 
+            {editError ? (
+              <Text style={{ color: '#ff6b6b', fontSize: 12, marginBottom: 8, fontFamily: FONTS.gowun }}>
+                {editError}
+              </Text>
+            ) : null}
+
             <TouchableOpacity
               style={styles.submitBtn}
-              onPress={() => setEditProfileOpen(false)}
+              onPress={handleEditSubmit}
+              disabled={editLoading}
             >
-              <Text style={styles.submitBtnText}>수정 완료</Text>
+              {editLoading ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.submitBtnText}>수정 완료</Text>
+              )}
             </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>

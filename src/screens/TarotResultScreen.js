@@ -1,4 +1,4 @@
-import React, { useContext } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -6,16 +6,43 @@ import {
   TouchableOpacity,
   StatusBar,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { AuthContext } from '../../App';
 import StarBackground from '../components/StarBackground';
 import TarotCard from '../components/TarotCard';
 import styles from '../styles/TarotResultScreen';
+import { drawTarot } from '../api/api';
 
 export default function TarotResultScreen({ navigation, route }) {
   const { token } = useContext(AuthContext);
   const fortune = route.params?.fortune;
   const selectedCard = route.params?.selectedCard || null;
+  const cardIndex = route.params?.cardIndex ?? 0;
+
+  const [aiReading, setAiReading] = useState(null);
+  const [aiLoading, setAiLoading] = useState(true);
+  const [aiError, setAiError] = useState(null);
+
+  useEffect(() => {
+    if (!token || !fortune) {
+      setAiLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setAiLoading(true);
+    drawTarot(token, fortune.id, selectedCard?.id)
+      .then(data => {
+        if (!cancelled) setAiReading(data?.aiReading || null);
+      })
+      .catch(err => {
+        if (!cancelled) setAiError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setAiLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, []);
 
   function handleSaveImage() {
     Alert.alert('안내', '이미지 저장 기능은 준비 중입니다 🌙');
@@ -68,12 +95,25 @@ export default function TarotResultScreen({ navigation, route }) {
               <>
                 <Text style={styles.readingCardDesc}>{selectedCard.description}</Text>
                 <View style={styles.readingDivider} />
-                {/* AI 해설 자리 - 백엔드 연동 후 채워질 영역 */}
                 <Text style={styles.readingAiLabel}>✦ 달빛들의 해설 ✦</Text>
-                <Text style={styles.readingPlaceholder}>
-                  달빛들이 카드를 읽고 있어요...{'\n'}
-                  곧 AI 해설이 이 자리에 나타날 거예요.
-                </Text>
+                {aiLoading ? (
+                  <View style={{ alignItems: 'center', paddingVertical: 16 }}>
+                    <ActivityIndicator color="rgba(181,61,255,0.8)" />
+                    <Text style={styles.readingPlaceholder}>
+                      달빛들이 카드를 읽고 있어요...
+                    </Text>
+                  </View>
+                ) : aiError ? (
+                  <Text style={[styles.readingPlaceholder, { color: '#ff6b6b' }]}>
+                    {aiError}
+                  </Text>
+                ) : aiReading ? (
+                  <Text style={styles.readingText}>{aiReading}</Text>
+                ) : (
+                  <Text style={styles.readingPlaceholder}>
+                    해설을 불러오지 못했어요.
+                  </Text>
+                )}
               </>
             ) : (
               <Text style={styles.readingPlaceholder}>

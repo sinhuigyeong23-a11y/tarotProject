@@ -1,223 +1,147 @@
 import { StyleSheet } from 'react-native';
 import { COLORS, FONTS } from './common';
 
+// 메인 화면: 모든 요소를 가운데 한 줄(column)로 정렬.
+// 넓은 화면(웹)에서는 최대 폭 480px로 가운데 고정, 폰에서는 화면 폭에 맞춰짐.
 export default StyleSheet.create({
-  container: {
+  page: {
     flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 32,
   },
-  mainContent: {
-    flex: 1,
-    justifyContent: 'space-between',
+  column: {
+    width: '100%',
+    maxWidth: 480,
   },
+
+  // 타이틀
   headerArea: {
-    paddingTop: 72,
-    paddingHorizontal: 24,
-    paddingBottom: 12,
-  },
-  titleKor: {
-    fontFamily: FONTS.gowun,
-    fontSize: 62,
-    color: COLORS.white,
-    lineHeight: 76,
-    textShadowColor: 'rgba(181,61,255,0.4)',
-    textShadowRadius: 12,
+    alignItems: 'center',
+    marginBottom: 28,
   },
   titleEng: {
     fontFamily: FONTS.fuggles,
-    fontSize: 30,
-    color: COLORS.whiteAlpha70,
-    position: 'absolute',
-    top: 52,
-    right: 16,
+    fontSize: 26,
+    color: COLORS.whiteAlpha60,
+    marginBottom: 4,
+  },
+  titleKor: {
+    fontFamily: FONTS.gowun,
+    fontSize: 52,
+    lineHeight: 64,
+    color: COLORS.white,
+    textAlign: 'center',
+    textShadowColor: 'rgba(181,61,255,0.55)',
+    textShadowRadius: 18,
+  },
+  titleDivider: {
+    width: 40,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: COLORS.purple,
+    marginTop: 16,
+    opacity: 0.8,
+  },
+
+  // 카드 박스
+  cardSectionBg: {
+    paddingVertical: 28,
+    paddingHorizontal: 24,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(177,75,255,0.35)',
+    borderRadius: 20,
+    alignItems: 'center',
   },
   decorRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    alignSelf: 'stretch',
+    marginBottom: 16,
   },
   decorLine: {
     flex: 1,
     height: 1,
-    backgroundColor: COLORS.whiteAlpha40,
+    backgroundColor: COLORS.whiteAlpha20,
   },
   decorText: {
     fontFamily: FONTS.fuggles,
-    fontSize: 18,
-    color: COLORS.whiteAlpha40,
+    fontSize: 20,
+    color: COLORS.whiteAlpha50,
     marginHorizontal: 12,
   },
-  cardSection: {
-    marginHorizontal: 8,
-    marginTop: 8,
-    borderRadius: 5,
-    overflow: 'hidden',
-  },
-  cardSectionBg: {
-    padding: 16,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(177,75,255,0.43)',
-    borderRadius: 5,
-  },
-  sectionTitle1: {
+  sectionTitle: {
     fontFamily: FONTS.gowun,
-    fontSize: 30,
+    fontSize: 26,
     lineHeight: 38,
+    color: '#D9B8FF',
+    textAlign: 'center',
   },
-  sectionTitle2: {
-    fontFamily: FONTS.gowun,
-    fontSize: 30,
-    marginTop: 2,
-  },
+
+  // 미리보기 카드
   previewCardsRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 16,
-    marginTop: 16,
-    marginBottom: 4,
+    gap: 14,
+    marginTop: 24,
   },
   previewCardWrap: {
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
   previewCardLabel: {
     fontFamily: FONTS.gowun,
     fontSize: 14,
     color: COLORS.whiteAlpha70,
   },
+
+  // 해시태그 칩
   hashtagRow: {
-    marginTop: 14,
-    paddingHorizontal: 4,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 22,
+  },
+  hashtagChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(181,61,255,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(181,61,255,0.3)',
   },
   hashtagText: {
     fontFamily: FONTS.gowun,
-    fontSize: 14,
-    color: COLORS.highlightBlue,
-    lineHeight: 22,
+    fontSize: 13,
+    color: '#C9A8FF',
   },
-  bottomGroup: {
-    paddingHorizontal: 8,
-    paddingBottom: 20,
-    gap: 12,
-  },
+
+  // 버튼
   ctaButton: {
-    borderRadius: 10,
+    alignSelf: 'stretch',
+    marginTop: 26,
+    borderRadius: 14,
     overflow: 'hidden',
   },
   ctaButtonGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 18,
+    paddingVertical: 17,
     paddingHorizontal: 20,
     gap: 10,
   },
   ctaButtonText: {
-    fontFamily: FONTS.gowun,
-    fontSize: 20,
+    fontFamily: FONTS.gowunBold,
+    fontSize: 18,
     color: COLORS.white,
     letterSpacing: 0.5,
   },
   ctaArrow: {
     color: COLORS.white,
-    fontSize: 20,
-  },
-  loginNudge: {
-    padding: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: COLORS.whiteAlpha40,
-    backgroundColor: 'rgba(181,61,255,0.1)',
-    alignItems: 'center',
-  },
-  loginNudgeText: {
-    fontFamily: FONTS.gowun,
-    fontSize: 13,
-    color: COLORS.whiteAlpha70,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  loginNudgeBtn: {
-    marginTop: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: COLORS.purple,
-  },
-  loginNudgeBtnText: {
-    fontFamily: FONTS.gowun,
-    fontSize: 13,
-    color: COLORS.purple,
-  },
-  leftDots: {
-    position: 'absolute',
-    left: 8,
-    top: 160,
-    gap: 110,
-  },
-  dot: {
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
-    backgroundColor: COLORS.white,
-    opacity: 0.7,
-  },
-  hamburgerBtn: {
-    position: 'absolute',
-    top: 52,
-    right: 16,
-    zIndex: 100,
-    padding: 8,
-    gap: 5,
-  },
-  hamburgerLine: {
-    width: 24,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: COLORS.white,
-    opacity: 0.85,
-  },
-  drawerOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 200,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-  },
-  drawer: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    width: 200,
-    backgroundColor: '#1a0035',
-    borderLeftWidth: 1,
-    borderLeftColor: 'rgba(177,75,255,0.35)',
-    paddingTop: 72,
-    paddingHorizontal: 20,
-  },
-  drawerTitle: {
-    fontFamily: FONTS.gowun,
     fontSize: 18,
-    color: COLORS.white,
-    marginBottom: 12,
-  },
-  drawerDivider: {
-    height: 1,
-    backgroundColor: 'rgba(177,75,255,0.3)',
-    marginBottom: 20,
-  },
-  drawerItem: {
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.07)',
-  },
-  drawerItemText: {
-    fontFamily: FONTS.gowun,
-    fontSize: 16,
-    color: 'rgba(255,100,100,0.9)',
   },
 });

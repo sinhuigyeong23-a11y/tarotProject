@@ -17,7 +17,7 @@ import SignupModal from '../components/SignupModal';
 import styles from '../styles/FortuneListScreen';
 import { COLORS, FONTS, FORTUNE_CHAPTERS } from '../styles/common';
 import { DEFAULT_NOTICE } from './AdminDashboardScreen';
-// import { getCardRanking } from '../api/api'; // 백엔드 연동 시 주석 해제
+import { getFortuneRankings } from '../api/api';
 
 const FILTERS = ['전체', '연애운', '재물운', '건강운', '애정운', '기타'];
 
@@ -28,31 +28,20 @@ export default function FortuneListScreen({ navigation }) {
   const [showLogin, setShowLogin] = useState(false);
   const [showSignup, setShowSignup] = useState(false);
   const [noticeText, setNoticeText] = useState(DEFAULT_NOTICE);
-  const [rankingData, setRankingData] = useState([
-    { rank: 1, name: '-', count: '-' },
-    { rank: 2, name: '-', count: '-' },
-    { rank: 3, name: '-', count: '-' },
-  ]);
+  const [rankingData, setRankingData] = useState([]);
   const sidebarAnim = useRef(new Animated.Value(-280)).current;
 
   useEffect(() => {
-    // TODO: 백엔드 연동 시 주석 해제
-    // async function loadRanking() {
-    //   try {
-    //     const data = await getCardRanking();
-    //     if (data?.length) {
-    //       setRankingData(data.map((item, i) => ({
-    //         rank: i + 1,
-    //         name: item.name,
-    //         count: `${item.count}회`,
-    //       })));
-    //     }
-    //   } catch {
-    //     // 랭킹 로드 실패 시 플레이스홀더 유지
-    //   }
-    // }
-    // loadRanking();
-  }, []);
+    async function loadRanking() {
+      try {
+        const data = await getFortuneRankings(token);
+        if (data?.length) setRankingData(data);
+      } catch {
+        // 랭킹 로드 실패 시 빈 상태 유지
+      }
+    }
+    if (token) loadRanking();
+  }, [token]);
 
   function openSidebar() {
     setSidebarOpen(true);
@@ -147,7 +136,11 @@ export default function FortuneListScreen({ navigation }) {
             <Text style={styles.sectionTitle}>인기 카드 랭킹</Text>
           </View>
           <View style={styles.rankingList}>
-            {rankingData.map(item => (
+            {rankingData.length === 0 ? (
+              <Text style={{ fontFamily: FONTS.gowun, fontSize: 13, color: COLORS.whiteAlpha40, paddingVertical: 8 }}>
+                아직 데이터가 없습니다
+              </Text>
+            ) : rankingData.map(item => (
               <View key={item.rank} style={styles.rankingItem}>
                 <Text style={[
                   styles.rankNumber,
@@ -157,9 +150,9 @@ export default function FortuneListScreen({ navigation }) {
                 ]}>
                   {item.rank}
                 </Text>
-                <Text style={styles.rankName}>{item.name}</Text>
+                <Text style={styles.rankName}>{item.fortuneName}</Text>
                 <View style={styles.rankBadge}>
-                  <Text style={styles.rankBadgeText}>{item.count}</Text>
+                  <Text style={styles.rankBadgeText}>{item.count}회</Text>
                 </View>
               </View>
             ))}

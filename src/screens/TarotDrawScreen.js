@@ -6,11 +6,12 @@ import {
   Animated,
   StatusBar,
   Dimensions,
+  ActivityIndicator,
 } from 'react-native';
 import { AuthContext } from '../../App';
 import StarBackground from '../components/StarBackground';
 import TarotCard, { CARD_WIDTH, CARD_HEIGHT } from '../components/TarotCard';
-import { getCardsForFortune } from '../data/tarotCards';
+import { getCardsForFortune } from '../api/api';
 import styles from '../styles/TarotDrawScreen';
 
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -30,9 +31,16 @@ export default function TarotDrawScreen({ navigation, route }) {
   const fortune = route.params?.fortune;
   const [selectedIndex, setSelectedIndex] = useState(null);
   const [canProceed, setCanProceed] = useState(false);
+  const [fortuneCards, setFortuneCards] = useState([]);
+  const [cardsLoading, setCardsLoading] = useState(true);
 
-  // Load 6 cards for this fortune
-  const fortuneCards = getCardsForFortune(fortune?.id);
+  useEffect(() => {
+    if (!token || !fortune?.id) return;
+    getCardsForFortune(token, fortune.id)
+      .then(cards => setFortuneCards(cards))
+      .catch(() => setFortuneCards([]))
+      .finally(() => setCardsLoading(false));
+  }, []);
 
   const cardAnims = useRef(
     Array.from({ length: CARD_COUNT }, () => ({
@@ -109,6 +117,17 @@ export default function TarotDrawScreen({ navigation, route }) {
       cardIndex: selectedIndex,
       selectedCard: fortuneCards[selectedIndex] || null,
     });
+  }
+
+  if (cardsLoading) {
+    return (
+      <StarBackground>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <ActivityIndicator color="rgba(181,61,255,0.8)" size="large" />
+          <Text style={{ color: 'white', marginTop: 12 }}>카드를 불러오는 중...</Text>
+        </View>
+      </StarBackground>
+    );
   }
 
   return (

@@ -23,7 +23,7 @@ export const AuthContext = createContext(null);
 export const navigationRef = createNavigationContainerRef();
 
 const Stack = createStackNavigator();
-const SIX_MONTHS_MS = 6 * 30 * 24 * 60 * 60 * 1000;
+const ONE_HOUR_MS = 60 * 60 * 1000;
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -65,6 +65,7 @@ async function setupPushNotifications() {
 export default function App() {
   const [token, setToken] = useState(null);
   const [userName, setUserName] = useState(null);
+  const [userId, setUserId] = useState(null);
   const [authReady, setAuthReady] = useState(false);
 
   const [fontsLoaded] = useFonts({
@@ -76,19 +77,19 @@ export default function App() {
   useEffect(() => {
     async function restoreSession() {
       try {
-        const storedToken = await SecureStore.getItemAsync('auth_token');
-        const expiry = await SecureStore.getItemAsync('token_expiry');
-        const storedName = await SecureStore.getItemAsync('user_name');
+        const storedToken = await AsyncStorage.getItem('auth_token');
+        const expiry = await AsyncStorage.getItem('token_expiry');
+        const storedName = await AsyncStorage.getItem('user_name');
+        const storedUserId = await AsyncStorage.getItem('user_id');
         if (storedToken && expiry && Date.now() < parseInt(expiry)) {
           setToken(storedToken);
           setUserName(storedName);
+          if (storedUserId) setUserId(storedUserId);
         } else {
-          await SecureStore.deleteItemAsync('auth_token');
-          await SecureStore.deleteItemAsync('token_expiry');
-          await SecureStore.deleteItemAsync('user_name');
+          await AsyncStorage.multiRemove(['auth_token', 'token_expiry', 'user_name', 'user_id']);
         }
       } catch {
-        // SecureStore 오류 시 비로그인 상태로 시작
+        // 스토리지 오류 시 비로그인 상태로 시작
       }
       setAuthReady(true);
     }
@@ -114,26 +115,36 @@ export default function App() {
     };
   }, []);
 
-  async function login(newToken, name) {
+  async function login(newToken, name, uid) {
     setToken(newToken);
     setUserName(name || null);
+    setUserId(uid ? String(uid) : null);
     try {
-      const expiry = (Date.now() + SIX_MONTHS_MS).toString();
-      await SecureStore.setItemAsync('auth_token', newToken);
-      await SecureStore.setItemAsync('token_expiry', expiry);
-      if (name) await SecureStore.setItemAsync('user_name', name);
+      const expiry = (Date.now() + ONE_HOUR_MS).toString();
+      await AsyncStorage.setItem('auth_token', newToken);
+      await AsyncStorage.setItem('token_expiry', expiry);
+      if (name) await AsyncStorage.setItem('user_name', name);
+      if (uid) await AsyncStorage.setItem('user_id', String(uid));
     } catch {
-      // SecureStore 저장 실패 시 세션은 메모리에만 유지
+      // 스토리지 저장 실패 시 세션은 메모리에만 유지
+    }
+  }
+
+  async function updateUserName(newName) {
+    setUserName(newName);
+    try {
+      await AsyncStorage.setItem('user_name', newName);
+    } catch {
+      // ignore
     }
   }
 
   async function logout() {
     setToken(null);
     setUserName(null);
+    setUserId(null);
     try {
-      await SecureStore.deleteItemAsync('auth_token');
-      await SecureStore.deleteItemAsync('token_expiry');
-      await SecureStore.deleteItemAsync('user_name');
+      await AsyncStorage.multiRemove(['auth_token', 'token_expiry', 'user_name', 'user_id']);
     } catch {
       // ignore
     }
@@ -148,7 +159,7 @@ export default function App() {
   }
 
   return (
-    <AuthContext.Provider value={{ token, userName, login, logout }}>
+    <AuthContext.Provider value={{ token, userName, userId, login, logout, updateUserName }}>
       <NavigationContainer ref={navigationRef}>
         <Stack.Navigator
           screenOptions={{

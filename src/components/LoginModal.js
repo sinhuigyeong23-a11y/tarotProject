@@ -15,9 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, FONTS } from '../styles/common';
 import { AuthContext, navigationRef } from '../../App';
 import { login } from '../api/api';
-
-const ADMIN_ID = 'cathyabcd5878';
-const ADMIN_PW = 'abcd2878';
+import { ADMIN_ID, ADMIN_PW } from '../config';
 
 export default function LoginModal({ visible, onClose, onGoSignup }) {
   const { login: saveToken } = useContext(AuthContext);
@@ -43,10 +41,11 @@ export default function LoginModal({ visible, onClose, onGoSignup }) {
     setError('');
     try {
       const result = await login(username.trim(), password.trim());
-      await saveToken(result.token, result.name);
+      await saveToken(result.token, result.name || result.userName, result.userId);
       setUsername('');
       setPassword('');
       onClose();
+      if (navigationRef.isReady()) navigationRef.navigate('FortuneList');
     } catch (e) {
       setError(e.message || '로그인에 실패했습니다');
     } finally {

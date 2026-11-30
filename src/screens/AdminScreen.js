@@ -12,9 +12,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import StarBackground from '../components/StarBackground';
 import { COLORS, FONTS } from '../styles/common';
-
-const ADMIN_ID = 'cathyabcd5878';
-const ADMIN_PW = 'abcd2878';
+import { ADMIN_ID, ADMIN_PW } from '../config';
 
 export default function AdminScreen({ navigation }) {
   const [id, setId] = useState('');
@@ -22,12 +20,13 @@ export default function AdminScreen({ navigation }) {
   const [error, setError] = useState('');
 
   function handleLogin() {
-    if (id === ADMIN_ID && pw === ADMIN_PW) {
+    if (id.trim() === ADMIN_ID && pw.trim() === ADMIN_PW) {
       navigation.replace('AdminDashboard');
     } else {
       setError('아이디 또는 비밀번호가 올바르지 않습니다.');
     }
   }
+  
 
   return (
     <StarBackground>

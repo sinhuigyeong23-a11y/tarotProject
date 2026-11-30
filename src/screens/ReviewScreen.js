@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import {
   View,
   Text,
@@ -11,30 +11,69 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import StarBackground from '../components/StarBackground';
 import { COLORS, FONTS } from '../styles/common';
+import { AuthContext } from '../../App';
+import { createReview, toggleLike, getReviews, getRankings } from '../api/api';
 
 export default function ReviewScreen({ navigation, route }) {
+  const { token, userName } = useContext(AuthContext);
+  const [activeTab, setActiveTab] = useState('review');
   const [formOpen, setFormOpen] = useState(false);
+  const [fortuneName, setFortuneName] = useState('');
   const [rating, setRating] = useState(0);
   const [reviewText, setReviewText] = useState('');
-  const [commentOpen, setCommentOpen] = useState(false);
-  const [commentText, setCommentText] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [reviews, setReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [rankings, setRankings] = useState([]);
+  const [rankingsLoading, setRankingsLoading] = useState(false);
 
   useEffect(() => {
-    if (route.params?.openForm) setFormOpen(true);
-    fetchReviews();
+    if (route.params?.openForm) {
+      setFortuneName(route.params.fortuneName || '');
+      setFormOpen(true);
+    }
+    loadReviews();
   }, []);
 
-  async function fetchReviews() {
-    // TODO: 백엔드 연동
-    // const res = await api.get('/reviews');
-    // setReviews(res.data);
+  useEffect(() => {
+    if (activeTab === 'ranking' && rankings.length === 0) {
+      loadRankings();
+    }
+  }, [activeTab]);
+
+  async function loadReviews() {
+    setReviewsLoading(true);
+    try {
+      const data = await getReviews(token);
+      setReviews(data || []);
+    } catch (e) {
+      // 조용히 실패 — 빈 목록 유지
+    } finally {
+      setReviewsLoading(false);
+    }
   }
 
-  function handleSubmit() {
+  async function loadRankings() {
+    setRankingsLoading(true);
+    try {
+      const data = await getRankings(token);
+      setRankings(data || []);
+    } catch (e) {
+      // 조용히 실패
+    } finally {
+      setRankingsLoading(false);
+    }
+  }
+
+  async function handleSubmit() {
+    if (!fortuneName.trim()) {
+      Alert.alert('알림', '운세 종류를 입력해주세요.');
+      return;
+    }
     if (rating === 0) {
       Alert.alert('알림', '별점을 선택해주세요.');
       return;
@@ -43,20 +82,58 @@ export default function ReviewScreen({ navigation, route }) {
       Alert.alert('알림', '후기 내용을 입력해주세요.');
       return;
     }
-    closeForm();
-    Alert.alert('완료', '후기가 등록되었습니다. ✦');
+    setSubmitting(true);
+    try {
+      const reviewId = await createReview(token, {
+        fortuneName: fortuneName.trim(),
+        rating,
+        text: reviewText.trim(),
+      });
+      setReviews(prev => [
+        {
+          id: reviewId,
+          userName: userName || '나',
+          fortuneName: fortuneName.trim(),
+          rating,
+          text: reviewText.trim(),
+          likesCount: 0,
+          liked: false,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+      closeForm();
+      Alert.alert('완료', '후기가 등록되었습니다. ✦');
+    } catch (e) {
+      Alert.alert('오류', e.message || '후기 등록에 실패했습니다.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleToggleLike(reviewId) {
+    try {
+      await toggleLike(token, reviewId);
+      setReviews(prev =>
+        prev.map(r =>
+          r.id === reviewId
+            ? { ...r, liked: !r.liked, likesCount: r.liked ? r.likesCount - 1 : r.likesCount + 1 }
+            : r
+        )
+      );
+    } catch (e) {
+      Alert.alert('오류', e.message || '좋아요 처리에 실패했습니다.');
+    }
   }
 
   function closeForm() {
     setFormOpen(false);
     setRating(0);
     setReviewText('');
+    setFortuneName('');
   }
 
-  function closeComment() {
-    setCommentOpen(false);
-    setCommentText('');
-  }
+  const RANK_MEDALS = ['🥇', '🥈', '🥉'];
 
   return (
     <StarBackground>
@@ -69,50 +146,102 @@ export default function ReviewScreen({ navigation, route }) {
         <Text style={styles.headerTitle}>운세 후기</Text>
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {reviews.length === 0 ? (
-          <Text style={styles.emptyText}>아직 작성된 후기가 없습니다.</Text>
-        ) : (
-          reviews.map(review => (
-            <View key={review.id} style={styles.reviewCard}>
-              <View style={styles.reviewTop}>
-                <View style={styles.userRow}>
-                  <View style={styles.userIcon}>
-                    <Text style={styles.userIconText}>☽</Text>
+      {/* 탭 */}
+      <View style={styles.tabRow}>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === 'review' && styles.tabActive]}
+          onPress={() => setActiveTab('review')}
+        >
+          <Text style={[styles.tabText, activeTab === 'review' && styles.tabTextActive]}>후기</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === 'ranking' && styles.tabActive]}
+          onPress={() => setActiveTab('ranking')}
+        >
+          <Text style={[styles.tabText, activeTab === 'ranking' && styles.tabTextActive]}>카드 랭킹</Text>
+        </TouchableOpacity>
+      </View>
+
+      {activeTab === 'review' ? (
+        <>
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {reviewsLoading ? (
+              <ActivityIndicator color="rgba(181,61,255,0.8)" style={{ paddingVertical: 40 }} />
+            ) : reviews.length === 0 ? (
+              <Text style={styles.emptyText}>아직 작성된 후기가 없습니다.</Text>
+            ) : (
+              reviews.map(review => (
+                <View key={review.id} style={styles.reviewCard}>
+                  <View style={styles.reviewTop}>
+                    <View style={styles.userRow}>
+                      <View style={styles.userIcon}>
+                        <Text style={styles.userIconText}>☽</Text>
+                      </View>
+                      <View>
+                        <Text style={styles.userName}>{review.userName}</Text>
+                        <Text style={styles.fortuneLabel}>{review.fortuneName}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.ratingRow}>
+                      {[1, 2, 3, 4, 5].map(s => (
+                        <Text key={s} style={[styles.ratingStar, { color: s <= review.rating ? '#FFD700' : COLORS.whiteAlpha20 }]}>
+                          ★
+                        </Text>
+                      ))}
+                    </View>
                   </View>
-                  <View>
-                    <Text style={styles.userName}>{review.user}</Text>
-                    <Text style={styles.fortuneLabel}>{review.fortuneName}</Text>
+
+                  <Text style={styles.reviewText}>{review.text}</Text>
+
+                  <View style={styles.reviewActions}>
+                    <TouchableOpacity
+                      style={styles.actionBtn}
+                      onPress={() => handleToggleLike(review.id)}
+                    >
+                      <Text style={[styles.actionIcon, review.liked && styles.likedIcon]}>♥</Text>
+                      <Text style={[styles.actionLabel, review.liked && styles.likedLabel]}>{review.likesCount}</Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
-                <View style={styles.ratingRow}>
-                  {[1, 2, 3, 4, 5].map(s => (
-                    <Text key={s} style={[styles.ratingStar, { color: s <= review.rating ? '#FFD700' : COLORS.whiteAlpha20 }]}>
-                      ★
-                    </Text>
-                  ))}
+              ))
+            )}
+          </ScrollView>
+
+          <TouchableOpacity style={styles.writeBtn} onPress={() => setFormOpen(true)}>
+            <Text style={styles.writeBtnText}>+ 후기 작성</Text>
+          </TouchableOpacity>
+        </>
+      ) : (
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {rankingsLoading ? (
+            <ActivityIndicator color="rgba(181,61,255,0.8)" style={{ paddingVertical: 40 }} />
+          ) : rankings.length === 0 ? (
+            <Text style={styles.emptyText}>아직 뽑힌 카드가 없습니다.</Text>
+          ) : (
+            rankings.map((item) => (
+              <View key={item.cardId} style={styles.rankCard}>
+                <Text style={styles.rankMedal}>
+                  {item.rank <= 3 ? RANK_MEDALS[item.rank - 1] : `${item.rank}위`}
+                </Text>
+                <View style={styles.rankInfo}>
+                  <Text style={styles.rankCardName}>{item.cardName}</Text>
+                  <Text style={styles.rankCardId}>{item.cardId}</Text>
+                </View>
+                <View style={styles.rankCountWrap}>
+                  <Text style={styles.rankCount}>{item.drawCount}</Text>
+                  <Text style={styles.rankCountLabel}>회</Text>
                 </View>
               </View>
-
-              <Text style={styles.reviewText}>{review.text}</Text>
-
-              <View style={styles.reviewActions}>
-                <View style={styles.actionBtn}>
-                  <Text style={styles.actionIcon}>♥</Text>
-                  <Text style={styles.actionLabel}>{review.likes}</Text>
-                </View>
-                <TouchableOpacity style={styles.actionBtn} onPress={() => setCommentOpen(true)}>
-                  <Text style={styles.actionIcon}>✎</Text>
-                  <Text style={styles.actionLabel}>댓글</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ))
-        )}
-      </ScrollView>
+            ))
+          )}
+        </ScrollView>
+      )}
 
       {/* 후기 작성 폼 */}
       <Modal visible={formOpen} transparent animationType="slide" onRequestClose={closeForm}>
@@ -127,6 +256,15 @@ export default function ReviewScreen({ navigation, route }) {
                 <Text style={styles.formClose}>✕</Text>
               </TouchableOpacity>
             </View>
+
+            <Text style={styles.fieldLabel}>운세 종류</Text>
+            <TextInput
+              style={[styles.textInput, { height: 44, marginBottom: 16 }]}
+              placeholder="예) 연애운, 재물운"
+              placeholderTextColor={COLORS.whiteAlpha40}
+              value={fortuneName}
+              onChangeText={setFortuneName}
+            />
 
             <Text style={styles.fieldLabel}>별점</Text>
             <View style={styles.starsRow}>
@@ -150,40 +288,12 @@ export default function ReviewScreen({ navigation, route }) {
               textAlignVertical="top"
             />
 
-            <TouchableOpacity style={styles.submitBtn} onPress={handleSubmit}>
-              <Text style={styles.submitBtnText}>등록하기</Text>
-            </TouchableOpacity>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-
-      {/* 댓글 작성 폼 */}
-      <Modal visible={commentOpen} transparent animationType="slide" onRequestClose={closeComment}>
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
-          <View style={styles.formSheet}>
-            <View style={styles.formHeader}>
-              <Text style={styles.formTitle}>댓글 달기</Text>
-              <TouchableOpacity onPress={closeComment}>
-                <Text style={styles.formClose}>✕</Text>
-              </TouchableOpacity>
-            </View>
-
-            <Text style={styles.fieldLabel}>댓글 내용</Text>
-            <TextInput
-              style={styles.textInput}
-              multiline
-              placeholder="댓글을 입력해주세요"
-              placeholderTextColor={COLORS.whiteAlpha40}
-              value={commentText}
-              onChangeText={setCommentText}
-              textAlignVertical="top"
-            />
-
-            <TouchableOpacity style={styles.submitBtn} onPress={closeComment}>
-              <Text style={styles.submitBtnText}>등록하기</Text>
+            <TouchableOpacity style={styles.submitBtn} onPress={handleSubmit} disabled={submitting}>
+              {submitting ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.submitBtnText}>등록하기</Text>
+              )}
             </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>
@@ -213,10 +323,37 @@ const styles = StyleSheet.create({
     fontSize: 22,
     color: COLORS.white,
   },
+  tabRow: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginBottom: 8,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    padding: 3,
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    borderRadius: 6,
+  },
+  tabActive: {
+    backgroundColor: 'rgba(181,61,255,0.3)',
+    borderWidth: 1,
+    borderColor: 'rgba(181,61,255,0.6)',
+  },
+  tabText: {
+    fontFamily: FONTS.gowun,
+    fontSize: 14,
+    color: COLORS.whiteAlpha40,
+  },
+  tabTextActive: {
+    color: COLORS.white,
+  },
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 8,
-    paddingBottom: 40,
+    paddingBottom: 80,
     gap: 12,
   },
   emptyText: {
@@ -311,6 +448,66 @@ const styles = StyleSheet.create({
   },
   likedLabel: {
     color: 'rgba(255,80,120,0.9)',
+  },
+  writeBtn: {
+    position: 'absolute',
+    bottom: 24,
+    right: 20,
+    backgroundColor: 'rgba(181,61,255,0.3)',
+    borderWidth: 1,
+    borderColor: 'rgba(181,61,255,0.8)',
+    borderRadius: 24,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+  },
+  writeBtnText: {
+    fontFamily: FONTS.gowunBold,
+    fontSize: 14,
+    color: COLORS.white,
+  },
+  rankCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,250,250,0.12)',
+    borderRadius: 10,
+    padding: 14,
+    backgroundColor: 'rgba(255,255,255,0.03)',
+    gap: 12,
+  },
+  rankMedal: {
+    fontSize: 24,
+    width: 36,
+    textAlign: 'center',
+  },
+  rankInfo: {
+    flex: 1,
+  },
+  rankCardName: {
+    fontFamily: FONTS.gowunBold,
+    fontSize: 15,
+    color: COLORS.white,
+    marginBottom: 2,
+  },
+  rankCardId: {
+    fontFamily: FONTS.gowun,
+    fontSize: 11,
+    color: COLORS.whiteAlpha40,
+  },
+  rankCountWrap: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 2,
+  },
+  rankCount: {
+    fontFamily: FONTS.gowunBold,
+    fontSize: 20,
+    color: 'rgba(181,61,255,0.9)',
+  },
+  rankCountLabel: {
+    fontFamily: FONTS.gowun,
+    fontSize: 12,
+    color: COLORS.whiteAlpha40,
   },
   modalOverlay: {
     flex: 1,

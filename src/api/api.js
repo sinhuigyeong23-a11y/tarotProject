@@ -1,107 +1,109 @@
-import { localLogin, localSignup, localCheckUsername } from './localAuth';
-
-// 실제 서버 주소로 바꾸면 자동으로 서버 연결로 전환됩니다
-const BASE_URL = 'https://api.example.com';
-const USE_LOCAL = BASE_URL === 'https://api.example.com';
+import { BASE_URL } from '../config';
 
 async function request(endpoint, options = {}) {
   let response;
   try {
     response = await fetch(`${BASE_URL}${endpoint}`, {
+      ...options,
       headers: {
         'Content-Type': 'application/json',
         ...options.headers,
       },
-      ...options,
     });
   } catch {
     const err = new Error('서버에 연결할 수 없습니다');
     err.isNetworkError = true;
     throw err;
   }
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.message || '서버 오류가 발생했습니다');
-  }
-  return response.json();
+  const json = await response.json().catch(() => ({}));
+  if (json.code === 'S01' || json.code === 'S02') return json.data;
+  throw new Error(json.message || '서버 오류가 발생했습니다');
 }
 
 export function login(username, password) {
-  if (USE_LOCAL) return localLogin(username, password);
-  return request('/auth/login', {
+  return request('/users/auth/signin', {
     method: 'POST',
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ userName: username, userPw: password }),
   });
 }
 
 export function signup({ name, birthdate, birthtime, username, password }) {
-  if (USE_LOCAL) return localSignup({ name, birthdate, birthtime, username, password });
-  return request('/auth/signup', {
+  return request('/users/auth/signup', {
     method: 'POST',
-    body: JSON.stringify({ name, birthdate, birthtime, username, password }),
+    body: JSON.stringify({
+      userName: username,
+      userPw: password,
+      name,
+      birthDay: birthdate,
+      birthTime: birthtime || '0000',
+    }),
   });
 }
 
 export function checkUsername(username) {
-  if (USE_LOCAL) return localCheckUsername(username);
-  return request(`/auth/check-username?username=${encodeURIComponent(username)}`);
+  if (!username || username.trim().length < 4) {
+    return Promise.reject(new Error('아이디는 4자 이상 입력해주세요'));
+  }
+  return Promise.resolve();
 }
 
-export function getFortuneList(token) {
-  return request('/fortunes', {
+export function getCardsForFortune(token, fortuneCategory) {
+  return request(`/tarot/cards/${fortuneCategory}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
 }
 
-export function drawTarot(token, fortuneType) {
+export function drawTarot(token, fortuneCategory, cardId) {
   return request('/tarot/draw', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ fortuneType }),
+    body: JSON.stringify({ fortuneCategory, cardId }),
   });
 }
 
-export function getTarotReading(token, cardId, fortuneType) {
-  return request('/tarot/reading', {
+export function getReviews(token) {
+  return request('/reviews', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export function getMyReviews(token) {
+  return request('/reviews/my', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export function getRankings(token) {
+  return request('/rankings/cards', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export function getFortuneRankings(token) {
+  return request('/rankings/fortunes', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export function createReview(token, { fortuneName, rating, text }) {
+  return request('/reviews', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ cardId, fortuneType }),
+    body: JSON.stringify({ fortuneName, rating, text }),
   });
 }
 
-// TODO: 백엔드 연동 시 주석 해제 후 App.js setupPushNotifications()에서 호출
-// export function registerPushToken(pushToken, authToken) {
-//   return request('/users/push-token', {
-//     method: 'POST',
-//     headers: { Authorization: `Bearer ${authToken}` },
-//     body: JSON.stringify({ pushToken }),
-//   });
-// }
+export function toggleLike(token, reviewId) {
+  return request(`/reviews/${reviewId}/likes`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
 
-// ── 인기 카드 랭킹 API (백엔드 연동 시 주석 해제) ────────────────────
-// export function getCardRanking() {
-//   return request('/cards/ranking');
-// }
-
-// ── 공지사항 API (백엔드 연동 시 주석 해제) ──────────────────────────
-// export function getNotice(adminToken) {
-//   return request('/admin/notice', {
-//     headers: { Authorization: `Bearer ${adminToken}` },
-//   });
-// }
-//
-// export function createNotice(adminToken, text) {
-//   return request('/admin/notice', {
-//     method: 'POST',
-//     headers: { Authorization: `Bearer ${adminToken}` },
-//     body: JSON.stringify({ text }),
-//   });
-// }
-//
-// export function updateNotice(adminToken, id, text) {
-//   return request(`/admin/notice/${id}`, {
-//     method: 'PUT',
-//     headers: { Authorization: `Bearer ${adminToken}` },
-//     body: JSON.stringify({ text }),
-//   });
-// }
+export function updateProfile(token, { name, birthDay, birthTime }) {
+  return request('/users/me', {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ name, birthDay, birthTime }),
+  });
+}
